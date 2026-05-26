@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI 测试效能平台 Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">AI Test Agent / RAG / Function Calling</p>
+        <h1>智能化测试效能平台 Demo</h1>
+      </div>
+      <div class="header-actions">
+        <button class="icon-button" id="resetBtn" type="button" aria-label="重置 Demo" title="重置 Demo">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+        <button class="primary-button" id="runBtn" type="button">
+          <i data-lucide="play"></i>
+          运行测试闭环
+        </button>
+      </div>
+    </header>
+
+    <main class="app-layout">
+      <aside class="sidebar">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>场景</h2>
+          </div>
+          <div class="scenario-list" id="scenarioList"></div>
+        </section>
+
+        <section class="panel compact">
+          <div class="panel-heading">
+            <h2>测试开关</h2>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="ragSwitch" checked />
+            <span>启用 RAG 召回</span>
+          </label>
+          <label class="switch-row">
+            <input type="checkbox" id="mockSwitch" checked />
+            <span>启用 Mock 数据</span>
+          </label>
+          <label class="switch-row">
+            <input type="checkbox" id="ciSwitch" checked />
+            <span>触发 CI 回归</span>
+          </label>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <div class="input-band">
+          <div class="panel input-panel">
+            <div class="panel-heading">
+              <h2>需求与接口输入</h2>
+              <span class="status-pill" id="envPill">测试环境：staging</span>
+            </div>
+            <label class="field-label" for="requirementInput">PRD / 变更说明</label>
+            <textarea id="requirementInput" rows="7"></textarea>
+            <div class="form-grid">
+              <label class="field-label">
+                接口路径
+                <input id="endpointInput" type="text" />
+              </label>
+              <label class="field-label">
+                并发数
+                <input id="parallelInput" type="number" min="1" max="500" value="60" />
+              </label>
+              <label class="field-label">
+                失败阈值
+                <input id="thresholdInput" type="text" value="错误率 < 1%" />
+              </label>
+            </div>
+          </div>
+
+          <div class="panel metrics-panel">
+            <div class="panel-heading">
+              <h2>本轮概览</h2>
+            </div>
+            <div class="metric-grid">
+              <div class="metric">
+                <span>生成用例</span>
+                <strong id="caseCount">0</strong>
+              </div>
+              <div class="metric">
+                <span>通过</span>
+                <strong id="passCount">0</strong>
+              </div>
+              <div class="metric">
+                <span>失败</span>
+                <strong id="failCount">0</strong>
+              </div>
+              <div class="metric">
+                <span>风险等级</span>
+                <strong id="riskLevel">未运行</strong>
+              </div>
+            </div>
+            <button class="secondary-button" id="exportBtn" type="button">
+              <i data-lucide="download"></i>
+              导出 Markdown 报告
+            </button>
+          </div>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Agent 编排链路</h2>
+            <span class="muted" id="runState">等待执行</span>
+          </div>
+          <div class="pipeline" id="pipeline"></div>
+          <div class="activity-log" id="activityLog"></div>
+        </section>
+
+        <div class="result-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>知识库召回</h2>
+              <span class="muted">PRD / Swagger / 历史缺陷 / 测试代码</span>
+            </div>
+            <div class="knowledge-list" id="knowledgeList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Function Calling</h2>
+              <span class="muted">工具调用模拟</span>
+            </div>
+            <div class="tool-list" id="toolList"></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>自动生成用例与执行结果</h2>
+            <span class="muted">Pytest + Allure 报告视图</span>
+          </div>
+          <div class="case-table-wrap">
+            <table class="case-table">
+              <thead>
+                <tr>
+                  <th>用例</th>
+                  <th>类型</th>
+                  <th>断言</th>
+                  <th>结果</th>
+                  <th>耗时</th>
+                </tr>
+              </thead>
+              <tbody id="caseTableBody">
+                <tr>
+                  <td colspan="5" class="empty-cell">运行后生成测试用例</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="result-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>缺陷分析</h2>
+              <span class="muted">相似缺陷 + 日志链路</span>
+            </div>
+            <div id="defectPanel" class="defect-panel empty">暂无缺陷分析</div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>连续追问</h2>
+              <span class="muted">Redis 上下文模拟</span>
+            </div>
+            <div class="chat-box" id="chatBox">
+              <div class="chat-message assistant">运行后可以继续问：为什么失败？怎么设计回归？如何证明不是环境问题？</div>
+            </div>
+            <div class="chat-input">
+              <input id="questionInput" type="text" placeholder="输入一个面试追问，例如：为什么这个接口会失败？" />
+              <button class="icon-button" id="askBtn" type="button" aria-label="发送追问" title="发送追问">
+                <i data-lucide="send"></i>
+              </button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
